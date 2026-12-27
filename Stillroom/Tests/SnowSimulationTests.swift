@@ -35,7 +35,67 @@ struct SnowSimulationTests {
         foliageStaysOnItsSurfaceAndCanBeSwept()
         rainSplashesAndRunsOffToLowerSurfaces()
         batterySaverDefaultsOffAndPersists()
-        print("Passed 29 weather, snow, crafting, and decoration regression checks")
+        dockLedgeComesFromReservedScreenSpace()
+        windowLedgesFollowRoundedCorners()
+        flakesLandOnTheRoundedCorner()
+        print("Passed 32 weather, snow, crafting, and decoration regression checks")
+    }
+
+    private static func flakesLandOnTheRoundedCorner() {
+        let bank = SnowBank(edge: DesktopEdge(minX: 40, maxX: 240, y: 100, id: 7))
+        func landing(_ x: CGFloat) -> CGFloat {
+            120 - 40 * bank.impact(from: CGPoint(x: x, y: 120), to: CGPoint(x: x, y: 80))!
+        }
+        precondition(abs(landing(140) - 100) < 0.01)
+        let atCorner = 100 - bank.edge.cornerDrop(at: 44)
+        precondition(atCorner < 95 && abs(landing(44) - atCorner) < 0.01)
+    }
+
+    private static func windowLedgesFollowRoundedCorners() {
+        let window = DesktopEdge(minX: 40, maxX: 240, y: 100, id: 7)
+        let radius = DesktopEdge.cornerRadius
+        precondition(window.cornerDrop(at: 40) == radius && window.cornerDrop(at: 240) == radius)
+        precondition(window.cornerDrop(at: 40 + radius) == 0 && window.cornerDrop(at: 140) == 0)
+        precondition(window.cornerDrop(at: 44) > window.cornerDrop(at: 48))
+        precondition(DesktopEdge(minX: 0, maxX: 240, y: 0, id: -1).cornerDrop(at: 0) == 0)
+        precondition(DesktopEdge(minX: 0, maxX: 240, y: 72, id: -2, isDock: true).cornerDrop(at: 0) == 0)
+        let dock = DesktopEdge(minX: 0, maxX: 240, y: 72, id: -2, isDock: true, dockRadius: 28)
+        precondition(dock.cornerDrop(at: 0) == 28 && dock.cornerDrop(at: 240) == 28 && dock.cornerDrop(at: 120) == 0)
+    }
+
+    private static func dockLedgeComesFromReservedScreenSpace() {
+        let screen = CGRect(x: 1470, y: -100, width: 1470, height: 956)
+        func dock(_ visible: CGRect) -> DesktopWindowSnapshot.Surface? {
+            DesktopWindowSnapshot.dockSurface(screen: screen, visible: visible, id: -2)
+        }
+        let bottom = dock(CGRect(x: 1470, y: -28, width: 1470, height: 851))!
+        precondition(bottom.isDock && bottom.bounds == CGRect(x: 1470, y: -100, width: 1470, height: 72))
+        let left = dock(CGRect(x: 1540, y: -100, width: 1400, height: 923))!
+        precondition(left.bounds == CGRect(x: 1470, y: -100, width: 70, height: 923))
+        let right = dock(CGRect(x: 1470, y: -100, width: 1400, height: 923))!
+        precondition(right.bounds == CGRect(x: 2870, y: -100, width: 70, height: 923))
+        precondition(bottom.spansSide)
+        let trimmed = DesktopWindowSnapshot.dockSurface(
+            screen: screen, visible: CGRect(x: 1470, y: -28, width: 1470, height: 851), id: -2,
+            list: CGRect(x: 1800, y: -96, width: 800, height: 64))!
+        precondition(!trimmed.spansSide && trimmed.bounds == CGRect(x: 1800, y: -100, width: 800, height: 72))
+        let exact = DesktopWindowSnapshot(frame: screen, surfaces: [trimmed])
+        precondition(exact.edges[0].minX == 330 && exact.edges[0].maxX == 1130 && exact.foreground[-1]?.count == 1)
+        // A list on another display leaves the estimate in place.
+        precondition(DesktopWindowSnapshot.dockSurface(
+            screen: screen, visible: CGRect(x: 1470, y: -28, width: 1470, height: 851), id: -2,
+            list: CGRect(x: 100, y: 8, width: 800, height: 64))!.spansSide)
+        // Menu bar only, including the thin reveal strip of an auto-hidden Dock.
+        precondition(dock(CGRect(x: 1470, y: -100, width: 1470, height: 923)) == nil)
+        precondition(dock(CGRect(x: 1470, y: -96, width: 1470, height: 919)) == nil)
+
+        let snapshot = DesktopWindowSnapshot(frame: screen, surfaces: [bottom])
+        precondition(snapshot.edges == [DesktopEdge(minX: 0, maxX: 1470, y: 72, id: -2, isDock: true)])
+        precondition(snapshot.foreground[-1] == [])
+        var snow = SnowSimulation()
+        snow.sync(width: screen.width, ground: true, ledges: snapshot.edges)
+        precondition(snow.deposit(from: CGPoint(x: 700, y: 150), to: CGPoint(x: 700, y: -2), mass: 24))
+        precondition(snow.banks.first { $0.edge.id == -2 }!.depth(at: 700) > 0)
     }
 
     private static func localizedImpactAndMovingLedge() {

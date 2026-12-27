@@ -277,6 +277,18 @@ private struct Studio: View {
                     get: { session.prefs.surfaceSnow == true },
                     set: { session.prefs.surfaceSnow = $0 }
                 ))
+                if session.prefs.surfaceSnow == true {
+                    // Re-check so the hint disappears after the user returns from System Settings.
+                    TimelineView(.periodic(from: .now, by: 2)) { _ in
+                        if !AXIsProcessTrusted() {
+                            Text("Snow spans the full width beside the Dock. Allow Accessibility to match the Dock's width.")
+                                .font(.caption).foregroundStyle(.secondary)
+                            Button("Allow Accessibility…") {
+                                _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+                            }
+                        }
+                    }
+                }
                 snowDepthSlider("Desktop snow depth limit", value: $session.prefs.groundSnowDepth)
                     .disabled(session.prefs.groundSnow != true)
                 snowDepthSlider("Window and Dock snow depth limit", value: $session.prefs.surfaceSnowDepth)

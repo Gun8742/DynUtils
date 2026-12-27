@@ -268,7 +268,8 @@ struct SnowBank {
     }
 
     func impact(from start: CGPoint, to end: CGPoint) -> CGFloat? {
-        guard start.y >= edge.y, end.y < start.y else { return nil }
+        // The surface dips at rounded window corners, so measure from it, not from the flat top.
+        guard start.y >= edge.y - edge.cornerDrop(at: edge.minX), end.y < start.y else { return nil }
         let dx = end.x - start.x
         let dy = end.y - start.y
         var entry: CGFloat = 0
@@ -283,11 +284,12 @@ struct SnowBank {
         }
         guard entry <= exit else { return nil }
         func clearance(at t: CGFloat) -> CGFloat {
-            start.y + dy * t - edge.y - depth(at: start.x + dx * t)
+            let x = start.x + dx * t
+            return start.y + dy * t - edge.y + edge.cornerDrop(at: x) - depth(at: x)
         }
         let before = clearance(at: entry)
         let after = clearance(at: exit)
-        guard start.y + dy * entry >= edge.y else { return nil }
+        guard start.y + dy * entry >= edge.y - edge.cornerDrop(at: start.x + dx * entry) else { return nil }
         if before <= 0 { return entry }
         guard after <= 0 else { return nil }
         return entry + (exit - entry) * before / (before - after)

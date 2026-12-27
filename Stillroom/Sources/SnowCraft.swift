@@ -7,7 +7,7 @@ struct SnowCraft {
     }
 
 
-    struct Ball {
+    struct Ball: Equatable {
         let center: CGPoint
         let radius: CGFloat
         var rotation: CGFloat = 0
@@ -53,7 +53,7 @@ struct SnowCraft {
                         let offset = (base.x - support.minX) / (support.maxX - support.minX)
                         base.x = edge.minX + (edge.maxX - edge.minX) * offset
                     }
-                    base.y = edge.y
+                    base.y = edge.y - edge.cornerDrop(at: base.x)
                 }
             }
 
@@ -80,6 +80,7 @@ struct SnowCraft {
                         balls[0] += snow.mass
                     }
                 }
+                base.y = edge.y - edge.cornerDrop(at: base.x)
                 velocity.dx *= exp(-dt * 2.15)
                 if abs(velocity.dx) < 4 { velocity.dx = 0 }
                 return (true, nil)
@@ -110,7 +111,7 @@ struct SnowCraft {
                 }
             }
             guard let contact else { return (true, nil) }
-            base = CGPoint(x: contact.x, y: contact.edge.y)
+            base = CGPoint(x: contact.x, y: contact.edge.y - contact.edge.cornerDrop(at: contact.x))
             let speed = contact.speed
             if speed >= 390 {
                 return (false, Impact(point: base, mass: balls.reduce(0, +), speed: speed,
@@ -297,7 +298,7 @@ struct SnowCraft {
         let margin = edge.id == Self.floorID ? min(radius, floor.maxX / 2) : 0
         let x = min(edge.maxX - margin, max(edge.minX + margin, point.x))
         let airborne = point.y - radius - edge.y > 18
-        let y = airborne ? point.y - radius : edge.y
+        let y = airborne ? point.y - radius : edge.y - edge.cornerDrop(at: x)
         stacks.append(Stack(base: CGPoint(x: x, y: y), surface: airborne ? nil : edge, balls: [heldMass]))
         return nil
     }
